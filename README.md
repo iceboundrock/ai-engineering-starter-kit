@@ -40,6 +40,17 @@ Non-goals: letting an agent finish a project unattended, maximizing automation (
 - Prefer a verified end-to-end P0 over optimizations of weak or self-referential metrics.
 - If verification cannot be automated, explain the residual human judgment needed.
 
+## Testing Oracle kit
+
+Methodology and clean-room prompt templates for building high-trust, anti-cheat testing oracles from product promises:
+
+- [docs/testing-oracle.md](docs/testing-oracle.md) ([中文版](docs/testing-oracle.cn.md)): five-step methodology (P-L-C-M-E), verification layers (`L1`–`L5`), and 30-second human sign-off checklist.
+- [prompts/oracle/01-spec.md](prompts/oracle/01-spec.md): draft `ORACLE_SPEC.md` with promises, invariants (`INV-xxx`), and adversarial scenarios.
+- [prompts/oracle/02-generate.md](prompts/oracle/02-generate.md): generate black-box checks in a clean-room session and verify `Pre-patch Fail`.
+- [prompts/oracle/03-audit.md](prompts/oracle/03-audit.md): run an independent red-team audit (cheat paths, mutation injection, anti-pattern scan).
+
+Recommended sequence: `01-spec` → human sign-off → `02-generate` ⇄ `03-audit` → human sign-off → implementation.
+
 ## License
 
 MIT; see `LICENSE`.

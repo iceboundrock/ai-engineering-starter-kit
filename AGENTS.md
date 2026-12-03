@@ -13,12 +13,13 @@ Every template serves at least one of two goals:
 
 Templates have two readers: the agent that executes them, and the people working alongside the human, who often read each prompt as it is sent. Keep prompts short, and make every rule one the human can explain.
 
-There are two template families:
+There are three template families:
 
 | Family | Location | Used for | Style |
 |---|---|---|---|
 | **Starter** | `prompts/*.md` | The first hours of a project (the examples assume about five hours): scope → build → verify → demo | Short, general, low ceremony |
 | **Exec** | `prompts/exec/*.md` | Ongoing project work on GitHub: issue → PR → review → fix → merge | Long, rigorous, explicit rules |
+| **Oracle** | `prompts/oracle/*.md` | AI-assisted Testing Oracle creation: spec → generate → audit | Clean-room, contract-driven, anti-cheat rules |
 
 The starter templates condense ideas from the exec ones: `01-scope` and `02-build` from `exec/01-implement`, and `03-verify` from `exec/02-review`. When you change an exec rule that has a condensed counterpart, check whether the starter template should change too.
 
@@ -34,7 +35,9 @@ Your job here is to write, edit, and keep these templates consistent. Do not add
 ├── README.md              # Purpose and file map
 ├── SOP.md                 # Main line: clarify → scope → build ⇄ verify → checkpoints → demo
 ├── docs/
-│   └── non-code-rules.md  # Writing rules for issues, PRs, and other non-code artifacts
+│   ├── non-code-rules.md      # Writing rules for issues, PRs, and other non-code artifacts
+│   ├── testing-oracle.md      # Methodology guide for AI-assisted Testing Oracles (English)
+│   └── testing-oracle.cn.md   # Chinese translation of testing-oracle.md
 ├── tests/
 │   ├── fill.test.sh       # Regression tests for fill.sh
 │   └── gates.test.sh      # Regression tests for the review-state checks in 02-review and 04-merge
@@ -47,18 +50,22 @@ Your job here is to write, edit, and keep these templates consistent. Do not add
     ├── 02-build.md        # Starter: build one vertical slice with a bounded feedback loop
     ├── 03-verify.md       # Starter: read-only review against independent evidence
     ├── 04-demo.md         # Starter: demo real, verified behavior
-    └── exec/
-        ├── README.md        # The exec flow and why it is designed this way
-        ├── 01-implement.md  # Issue → validated PR (a draft only when Blocked)
-        ├── 02-review.md     # One automated review submission on a PR
-        ├── 03-fix.md        # Address review comments, resolve conflicts
-        ├── 04-merge.md      # Merge, clean up, update issues, pick next from EPIC
-        ├── fill.sh          # Fills {{...}} placeholders from environment variables
-        └── filled/          # fill.sh output; gitignored
+    ├── exec/
+    │   ├── README.md        # The exec flow and why it is designed this way
+    │   ├── 01-implement.md  # Issue → validated PR (a draft only when Blocked)
+    │   ├── 02-review.md     # One automated review submission on a PR
+    │   ├── 03-fix.md        # Address review comments, resolve conflicts
+    │   ├── 04-merge.md      # Merge, clean up, update issues, pick next from EPIC
+    │   ├── fill.sh          # Fills {{...}} placeholders from environment variables
+    │   └── filled/          # fill.sh output; gitignored
+    └── oracle/
+        ├── 01-spec.md       # Draft ORACLE_SPEC.md from promises and source docs
+        ├── 02-generate.md   # Clean-room layered oracle generation + Pre-patch Fail
+        └── 03-audit.md      # Independent red-team cheat & mutation audit
 ```
 
 - Prompt template file names: `<NN>-<kebab-name>.md`, where `NN` is the step's order within its family.
-- One template per file. The two families number independently.
+- One template per file. Each family numbers independently.
 
 ## 3. Conventions for All Templates
 
@@ -165,7 +172,29 @@ Instance-specific data (such as the EPIC lookup table in `04-merge.md`) lives in
 
 `tests/` holds deterministic tests on synthetic inputs; they need only bash and jq, and never touch GitHub. `tests/gates.test.sh` runs the first `bash` block after `## 0. Pre-flight` in 02-review and after `## 1. Check before merging` in 04-merge, with a stub `gh` that serves synthetic API output, and fails if a block changes files in its working directory or leaves any behind. Keep those headings and blocks in place, or update the test with them.
 
-## 6. Making a Change
+## 6. Oracle Templates (`prompts/oracle/*.md`)
+
+### Purpose and flow
+
+Used when building an independent Testing Oracle before or alongside implementation (see [docs/testing-oracle.md](docs/testing-oracle.md) for the full methodology):
+
+```
+01-spec ──► [human sign-off] ──► 02-generate ⇄ 03-audit ──► [human sign-off]
+```
+
+### Cross-template contracts
+
+| Contract | Written by | Read / relied on by |
+|---|---|---|
+| Invariant IDs `INV-xxx` and layers `L1`–`L5` | `01-spec` | `02-generate` (coverage mapping), `03-audit` (mutation targeting) |
+| Authoritative protected oracle path `tests/oracle/<feature>/` | `01-spec` | `02-generate` (writes), `03-audit` (reads), implementation agents (read-only) |
+| Failure diagnostics (`invariant_id`, minimal input, expected vs. actual, `<seed>`, `<repro-command>`) | `01-spec` | `02-generate` (implements), `03-audit` (audits) |
+| Coverage gap marker `UNVERIFIED_GAP` | `02-generate` | Human reviewers, `03-audit` |
+| `Pre-patch Fail` verification on baseline | `02-generate` | Human sign-off |
+| Audit verdict `PASS` / `REJECT` and `EXECUTED` / `STATIC` labels | `03-audit` | Human sign-off, `02-generate` (remediation loop) |
+| Clean-room & read-only isolation (no reading implementation source in `02-generate`; no editing spec/oracle in `03-audit`) | `02-generate`, `03-audit` | Human reviewers |
+
+## 7. Making a Change
 
 1. Read the template you are changing **and** the other templates in the same family.
 2. Make the smallest change that achieves the goal. Prefer improving an existing template over adding a near-duplicate.
@@ -173,7 +202,7 @@ Instance-specific data (such as the EPIC lookup table in `04-merge.md`) lives in
 4. Run the checklist below.
 5. Summarize what changed and why, and list any template whose behavior changed as a consequence.
 
-## 7. Checklist
+## 8. Checklist
 
 - [ ] File name is `<NN>-<kebab-name>.md` and the title matches
 - [ ] Starter templates: prompt body ≤ 300 words (target ≤ 250)
@@ -181,11 +210,11 @@ Instance-specific data (such as the EPIC lookup table in `04-merge.md`) lives in
 - [ ] `{{...}}` for human-filled, `<...>` for agent-filled placeholders; human placeholders listed at the top
 - [ ] Code-changing templates require running checks and honest reporting
 - [ ] Human decisions have explicit stop points
-- [ ] Shared vocabulary (starter) and contracts / duplicated rules (exec) are consistent across files
+- [ ] Shared vocabulary (starter) and contracts / duplicated rules (exec, oracle) are consistent across files
 - [ ] Exec placeholder names use only `A–Z`, `0–9`, and `_`, and `prompts/exec/fill.sh -h` lists the expected ones
 - [ ] If you changed `fill.sh` or a check block in 02-review or 04-merge: `bash tests/fill.test.sh` and `bash tests/gates.test.sh` pass, with a case for the changed behavior
 
-## 8. Don'ts
+## 9. Don'ts
 
 - Don't add solutions, secrets, tokens, or project-specific problems, code, or data.
 - Don't turn starter templates into exec-style procedures; borrow ideas only in condensed form.
